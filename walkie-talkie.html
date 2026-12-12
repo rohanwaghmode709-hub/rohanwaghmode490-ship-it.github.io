@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1020"><title>Walkie-Talkie | Nexora</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121c32;--line:#ffffff22;--text:#f5f7ff;--muted:#a8b3ca;--a:#9aa8ff;--b:#56e0c1}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 10%,#667aff28,transparent 30%),var(--bg);color:var(--text);font:16px Arial,sans-serif}.wrap{width:min(760px,calc(100% - 32px));margin:auto}.nav{height:76px;display:flex;justify-content:space-between;align-items:center;gap:15px}.brand{color:#fff;font-weight:900;font-size:1.25rem;text-decoration:none}.brand span{color:var(--b)}.navlinks{display:flex;gap:15px;flex-wrap:wrap}.navlinks a{color:#d4def2;text-decoration:none;font-size:.9rem}.panel{margin:34px auto;padding:clamp(22px,5vw,40px);border:1px solid var(--line);border-radius:25px;background:#121c32ed;box-shadow:0 25px 80px #0005}.eyebrow{color:var(--b);font-size:.75rem;text-transform:uppercase;letter-spacing:.15em;font-weight:700}h1{font-size:clamp(2rem,6vw,3.2rem);letter-spacing:-.06em;margin:12px 0}p{color:var(--muted);line-height:1.6}.field{width:100%;padding:14px 15px;margin:9px 0 15px;border:1px solid var(--line);border-radius:12px;background:#0b1427;color:white;font-size:1rem}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{border:0;border-radius:999px;padding:13px 19px;background:linear-gradient(110deg,var(--a),var(--b));color:#07111d;font-weight:800;cursor:pointer}.btn.secondary{background:#ffffff12;color:#fff;border:1px solid var(--line)}.btn:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:18px;padding:14px;border-radius:13px;background:#ffffff0b;border:1px solid var(--line);color:#cbd6eb;white-space:pre-wrap}.talk{width:100%;padding:20px;border-radius:18px;background:#56e0c11c;border:1px solid #56e0c155;color:#fff;font-size:1.1rem;font-weight:800;margin-top:16px;touch-action:none}.talk:disabled{opacity:.4}.note{font-size:.84rem;color:var(--muted)}footer{text-align:center;color:#8794ad;font-size:.82rem;padding:22px}
+</style></head><body>
+<header class="wrap nav"><a class="brand" href="index.html">NEXORA<span>.</span></a><nav class="navlinks"><a href="index.html">Home</a><a href="videos.html">Mr Indian Hacker</a><a href="profile.html">Profile</a></nav></header>
+<main class="wrap"><section class="panel"><div class="eyebrow">Live voice connection</div><h1>Walkie-Talkie</h1><p>दो डिवाइस पर यह वेबसाइट खोलें। एक डिवाइस पर नया रूम बनाएँ और दूसरे पर वही रूम कोड डालकर जुड़ें। फिर बोलने के लिए बटन दबाकर रखें।</p>
+<label for="roomCode">Room code</label><input class="field" id="roomCode" maxlength="8" placeholder="दूसरे डिवाइस का कोड यहाँ डालें" autocomplete="off">
+<div class="actions"><button class="btn" id="createBtn">Create room</button><button class="btn secondary" id="joinBtn">Join room</button><button class="btn secondary" id="copyBtn" disabled>Copy room code</button></div>
+<button class="talk" id="talkBtn" disabled>🎙️ बोलने के लिए दबाकर रखें</button>
+<div class="actions" style="margin-top:14px"><button class="btn secondary" id="endBtn" disabled>End connection</button></div>
+<div class="status" id="status" role="status" aria-live="polite">पहले Firebase सेटअप पूरा करें। नीचे setup निर्देश दिए गए हैं।</div>
+<p class="note">माइक्रोफोन की अनुमति जरूरी है। आवाज़ तभी भेजी जाएगी जब आप Talk बटन दबाकर रखेंगे। HTTPS वेबसाइट पर ही माइक्रोफोन काम करेगा।</p>
+<p class="note">यह फीचर Firebase सेटअप के बिना कनेक्ट नहीं होगा। अनजान लोगों के साथ रूम कोड शेयर न करें।</p></section></main><footer>Nexora · Walkie-Talkie</footer>
+<script type="module">
+import {initializeApp} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
+import {getFirestore,doc,setDoc,getDoc,updateDoc,collection,addDoc,onSnapshot} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+import {getAuth,signInAnonymously} from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
+const firebaseConfig={apiKey:"YOUR_FIREBASE_API_KEY",authDomain:"YOUR_PROJECT_ID.firebaseapp.com",projectId:"YOUR_PROJECT_ID",appId:"YOUR_FIREBASE_APP_ID"};
+const $=id=>document.getElementById(id),status=m=>$('status').textContent=m;
+let db,pc,localStream,unsubs=[],roomRef,role,connected=false;
+const configured=!Object.values(firebaseConfig).some(v=>String(v).startsWith('YOUR_'));
+if(!configured){try{const app=initializeApp(firebaseConfig);db=getFirestore(app);await signInAnonymously(getAuth(app));status('Firebase ready. Create a room or join with a room code.');}catch(e){status('Firebase setup error: '+e.message);}}
+else status('Firebase अभी configure नहीं है। FIREBASE_SETUP.md में दिए गए निर्देशों के अनुसार config और security rules सेट करें।');
+function stopListeners(){unsubs.forEach(u=>u());unsubs=[]}
+function randomCode(){return Math.random().toString(36).slice(2,10).toUpperCase()}
+async function startPeer(){
+ if(!navigator.mediaDevices?.getUserMedia)throw new Error('इस ब्राउज़र में माइक्रोफोन उपलब्ध नहीं है। HTTPS और microphone permission जाँचें।');
+ localStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true},video:false});
+ localStream.getAudioTracks().forEach(t=>t.enabled=false);
+ pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'}]});
+ localStream.getTracks().forEach(t=>pc.addTrack(t,localStream));
+ pc.ontrack=e=>{let audio=document.getElementById('remoteAudio');if(!audio){audio=document.createElement('audio');audio.id='remoteAudio';audio.autoplay=true;document.body.appendChild(audio)}audio.srcObject=e.streams[0];audio.play().catch(()=>status('दूसरी तरफ की आवाज़ सुनने के लिए स्क्रीन पर एक बार टैप करें।'))};
+ pc.onconnectionstatechange=()=>{if(pc.connectionState==='connected'){connected=true;$('talkBtn').disabled=false;status('Connected! बोलने के लिए Talk बटन दबाकर रखें।')}else if(['failed','disconnected','closed'].includes(pc.connectionState)){connected=false;$('talkBtn').disabled=true;status('Connection status: '+pc.connectionState)}};
+ $('endBtn').disabled=false;
+}
+function listenCandidates(path){const q=collection(roomRef,path);unsubs.push(onSnapshot(q,s=>s.docChanges().forEach(async change=>{if(change.type==='added'){try{await pc.addIceCandidate(new RTCIceCandidate(change.doc.data()))}catch(e){console.warn(e)}}})))}
+async function createRoom(){
+ if(!db)throw new Error('Firebase config और Authentication सेटअप जरूरी है।');
+ role='caller';await startPeer();const code=randomCode();$('roomCode').value=code;roomRef=doc(db,'walkieRooms',code);
+ const callerCandidates=collection(roomRef,'callerCandidates');
+ pc.onicecandidate=e=>{if(e.candidate)addDoc(callerCandidates,e.candidate.toJSON()).catch(err=>status(err.message))};
+ const offer=await pc.createOffer();await pc.setLocalDescription(offer);
+ await setDoc(roomRef,{offer:{type:offer.type,sdp:offer.sdp},createdAt:Date.now()});
+ listenCandidates('calleeCandidates');
+ unsubs.push(onSnapshot(roomRef,async snap=>{const data=snap.data();if(!pc.currentRemoteDescription&&data?.answer){await pc.setRemoteDescription(new RTCSessionDescription(data.answer));status('दूसरे डिवाइस के जुड़ने का इंतज़ार…')}}));
+ $('copyBtn').disabled=false;status('Room बन गया। यह कोड दूसरे डिवाइस को भेजें: '+code);
+}
+async function joinRoom(){
+ if(!db)throw new Error('Firebase config और Authentication सेटअप जरूरी है।');
+ const code=$('roomCode').value.trim().toUpperCase();if(!code)throw new Error('पहले room code डालें।');
+ role='callee';roomRef=doc(db,'walkieRooms',code);const snap=await getDoc(roomRef);if(!snap.exists()||!snap.data().offer)throw new Error('यह room नहीं मिला। कोड जाँचें या नया room बनाएँ।');
+ await startPeer();listenCandidates('callerCandidates');
+ const calleeCandidates=collection(roomRef,'calleeCandidates');
+ pc.onicecandidate=e=>{if(e.candidate)addDoc(calleeCandidates,e.candidate.toJSON()).catch(err=>status(err.message))};
+ await pc.setRemoteDescription(new RTCSessionDescription(snap.data().offer));
+ const answer=await pc.createAnswer();await pc.setLocalDescription(answer);
+ await updateDoc(roomRef,{answer:{type:answer.type,sdp:answer.sdp}});
+ listenCandidates('callerCandidates');$('copyBtn').disabled=false;status('Joining room… कनेक्शन बनने तक इंतज़ार करें।');
+}
+async function endCall(){
+ stopListeners();if(pc){pc.close();pc=null}if(localStream){localStream.getTracks().forEach(t=>t.stop());localStream=null}
+ const a=document.getElementById('remoteAudio');if(a)a.remove();connected=false;$('talkBtn').disabled=true;$('endBtn').disabled=true;status('Connection बंद हो गया।');
+}
+$('createBtn').onclick=async()=>{try{$('createBtn').disabled=$('joinBtn').disabled=true;await createRoom()}catch(e){status(e.message);await endCall()}finally{$('createBtn').disabled=$('joinBtn').disabled=false}};
+$('joinBtn').onclick=async()=>{try{$('createBtn').disabled=$('joinBtn').disabled=true;await joinRoom()}catch(e){status(e.message);await endCall()}finally{$('createBtn').disabled=$('joinBtn').disabled=false}};
+$('copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText($('roomCode').value);status('Room code copied. दूसरे डिवाइस पर भेजें।')}catch(e){status('कोड कॉपी नहीं हुआ; उसे हाथ से कॉपी करें।')}};
+$('endBtn').onclick=endCall;
+const talk=on=>{if(!localStream||!connected)return;localStream.getAudioTracks().forEach(t=>t.enabled=on)};
+$('talkBtn').addEventListener('pointerdown',e=>{e.preventDefault();talk(true);$('talkBtn').textContent='🔴 बोल रहे हैं… छोड़ने पर माइक बंद होगा'});
+for(const ev of ['pointerup','pointercancel','pointerleave'])$('talkBtn').addEventListener(ev,()=>{talk(false);$('talkBtn').textContent='🎙️ बोलने के लिए दबाकर रखें'});
+</script></body></html>
