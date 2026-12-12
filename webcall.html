@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b1020"><title>WebCall | NEXORA</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121c32;--line:#ffffff22;--text:#f5f7ff;--muted:#a8b3ca;--a:#9aa8ff;--b:#56e0c1;--red:#ff6578}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 5%,#667aff30,transparent 32%),var(--bg);color:var(--text);font:16px 'DM Sans',sans-serif}.wrap{width:min(760px,calc(100% - 32px));margin:auto}.nav{height:76px;display:flex;justify-content:space-between;align-items:center;gap:14px}.brand{color:#fff;text-decoration:none;font:800 1.25rem Manrope}.brand span{color:var(--b)}.navlinks{display:flex;gap:15px;flex-wrap:wrap}.navlinks a{color:#d4def2;text-decoration:none;font-size:.9rem}.panel{margin:30px auto;padding:clamp(22px,5vw,40px);border:1px solid var(--line);border-radius:25px;background:#121c32ed;box-shadow:0 25px 80px #0005}.eyebrow{color:var(--b);font-size:.75rem;text-transform:uppercase;letter-spacing:.15em;font-weight:700}h1{font:800 clamp(2.2rem,7vw,3.6rem)/1.05 Manrope;letter-spacing:-.06em;margin:12px 0}p{color:var(--muted);line-height:1.6}.field{width:100%;padding:14px 15px;border:1px solid var(--line);border-radius:12px;background:#0b1427;color:white;font:inherit;margin:7px 0 14px}.field:focus{outline:1px solid var(--a)}.label{display:block;color:#dce3f3;font-size:.9rem;margin-top:10px}.dial{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:14px 0}.key{padding:15px;border:1px solid var(--line);border-radius:14px;background:#ffffff0b;color:white;font-size:1.2rem;font-weight:700;cursor:pointer}.key:active{background:#9aa8ff44}.actions{display:flex;gap:10px;flex-wrap:wrap}.btn{border:0;border-radius:999px;padding:13px 19px;background:linear-gradient(110deg,var(--a),var(--b));color:#07111d;font-weight:800;cursor:pointer}.btn.alt{background:#ffffff12;color:#fff;border:1px solid var(--line)}.btn.red{background:#ff6578;color:#21060b}.btn:disabled{opacity:.45;cursor:not-allowed}.status{margin-top:17px;padding:14px;border-radius:13px;background:#ffffff0b;border:1px solid var(--line);color:#cbd6eb;white-space:pre-wrap}.note{font-size:.84rem;color:var(--muted)}.timer{font:700 1.35rem Manrope;color:var(--b);margin:12px 0}footer{text-align:center;color:#8794ad;font-size:.82rem;padding:22px}
+</style></head><body>
+<header class="wrap nav"><a class="brand" href="index.html">NEXORA<span>.</span></a><nav class="navlinks"><a href="index.html">Home</a><a href="videos.html">Mr Indian Hacker</a><a href="profile.html">Profile</a><a href="walkie-talkie.html">Walkie-Talkie</a></nav></header>
+<main class="wrap"><section class="panel"><div class="eyebrow">Twilio Voice · Web dialer</div><h1>Web<span style="color:var(--b)">Call</span></h1><p>ब्राउज़र से कॉल करने के लिए नंबर डालें। यह पेज तभी कॉल कर पाएगा जब आपका सुरक्षित Twilio Backend deploy और configure होगा।</p>
+<label class="label" for="backend">Backend URL</label><input class="field" id="backend" type="url" placeholder="https://your-webcall-backend.onrender.com">
+<label class="label" for="password">Access password (यदि Backend पर चालू हो)</label><input class="field" id="password" type="password" autocomplete="off" placeholder="Backend access password">
+<label class="label" for="phone">Phone number</label><input class="field" id="phone" type="tel" inputmode="tel" placeholder="+91XXXXXXXXXX" autocomplete="tel">
+<div class="dial" aria-label="Dial pad"><button class="key" data-key="1">1</button><button class="key" data-key="2">2</button><button class="key" data-key="3">3</button><button class="key" data-key="4">4</button><button class="key" data-key="5">5</button><button class="key" data-key="6">6</button><button class="key" data-key="7">7</button><button class="key" data-key="8">8</button><button class="key" data-key="9">9</button><button class="key" data-key="*">*</button><button class="key" data-key="0">0</button><button class="key" data-key="#">#</button></div>
+<div class="actions"><button class="btn" id="call" disabled>Start call</button><button class="btn red" id="hangup" disabled>Hang up</button><button class="btn alt" id="mute" disabled>Mute</button><button class="btn alt" id="clear">Clear number</button></div><div class="timer" id="timer">00:00</div>
+<div class="status" id="status" role="status" aria-live="polite">Backend connect करने के लिए ऊपर अपना deployed HTTPS URL डालें। GitHub Pages खुद /token server route नहीं चला सकता।</div>
+<p class="note">माइक्रोफोन के लिए HTTPS और अनुमति जरूरी है। वास्तविक कॉल पर शुल्क लग सकता है। केवल अपने/अनुमति प्राप्त नंबरों पर कॉल करें। अकाउंट, बिलिंग और कॉलिंग सेटअप अभिभावक/अकाउंट-होल्डर की अनुमति से करें। Twilio secrets इस पेज में कभी न डालें।</p></section></main><footer>NEXORA · WebCall</footer>
+<script>
+let device=null,activeCall=null,seconds=0,tick=null,muted=false;
+const $=id=>document.getElementById(id),say=m=>$('status').textContent=m;
+const cleanBase=()=> $('backend').value.trim().replace(/\/$/,'');
+function validateBase(){try{return new URL(cleanBase()).protocol==='https:'}catch{return false}}
+function setTimer(){seconds=0;$('timer').textContent='00:00';clearInterval(tick);tick=setInterval(()=>{seconds++;$('timer').textContent=String(Math.floor(seconds/60)).padStart(2,'0')+':'+String(seconds%60).padStart(2,'0')},1000)}
+async function connect(){
+ if(!validateBase())throw new Error('कृपया Backend का सही HTTPS URL डालें।');
+ const base=cleanBase(),pw=$('password').value;
+ const url=base+'/token'+(pw?'?pw='+encodeURIComponent(pw):'');
+ const response=await fetch(url,{method:'GET',headers:{Accept:'application/json'}});
+ if(!response.ok)throw new Error('Backend token error ('+response.status+'). Backend deploy और /token route जाँचें।');
+ const data=await response.json();if(!data.token)throw new Error('Backend ने access token नहीं दिया।');
+ if(!window.Twilio?.Device)throw new Error('Twilio Voice SDK लोड नहीं हुआ। Backend में /twilio/twilio.min.js route जाँचें।');
+ device=new Twilio.Device(data.token,{logLevel:1});
+ device.on('error',e=>say('Twilio error: '+e.message));
+ device.on('registered',()=>say('Backend connected. अब नंबर डालकर कॉल शुरू करें।'));
+ device.on('unregistered',()=>say('Device unregistered.'));
+ await device.register();$('call').disabled=false;
+}
+$('backend').addEventListener('change',()=>{$('call').disabled=!validateBase()});
+document.querySelectorAll('[data-key]').forEach(b=>b.addEventListener('click',()=>{$('phone').value+=$('phone').value?b.dataset.key:b.dataset.key}));
+$('clear').onclick=()=>$('phone').value='';
+$('call').onclick=async()=>{
+ try{
+  const number=$('phone').value.replace(/[\s()-]/g,'');
+  if(!/^\+?\d{8,15}$/.test(number))throw new Error('कृपया सही अंतरराष्ट्रीय फोन नंबर डालें।');
+  if(!device)await connect();
+  say('Calling…');
+  activeCall=await device.connect({params:{To:number}});
+  activeCall.on('accept',()=>{say('Call connected.');$('hangup').disabled=false;$('mute').disabled=false;setTimer()});
+  activeCall.on('disconnect',()=>{say('Call ended.');$('hangup').disabled=true;$('mute').disabled=true;clearInterval(tick);activeCall=null});
+  activeCall.on('cancel',()=>say('Call cancelled.'));
+  activeCall.on('error',e=>say('Call error: '+e.message));
+ }catch(e){say(e.message)}
+};
+$('hangup').onclick=()=>{if(activeCall)activeCall.disconnect()};
+$('mute').onclick=()=>{if(!activeCall)return;muted=!muted;activeCall.mute(muted);$('mute').textContent=muted?'Unmute':'Mute'};
+</script>
+<script src="/twilio/twilio.min.js"></script>
+</body></html>
