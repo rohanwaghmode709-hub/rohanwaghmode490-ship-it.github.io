@@ -23,6 +23,7 @@ function setTimer(){seconds=0;$('timer').textContent='00:00';clearInterval(tick)
 async function connect(){
  if(!validateBase())throw new Error('कृपया Backend का सही HTTPS URL डालें।');
  const base=cleanBase(),pw=$('password').value;
+ if(!window.Twilio?.Device){await new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=base+'/twilio/twilio.min.js';s.onload=resolve;s.onerror=()=>reject(new Error('Twilio SDK लोड नहीं हुआ। Backend का /twilio route जाँचें।'));document.head.appendChild(s);});}
  const url=base+'/token'+(pw?'?pw='+encodeURIComponent(pw):'');
  const response=await fetch(url,{method:'GET',headers:{Accept:'application/json'}});
  if(!response.ok)throw new Error('Backend token error ('+response.status+'). Backend deploy और /token route जाँचें।');
@@ -53,5 +54,5 @@ $('call').onclick=async()=>{
 $('hangup').onclick=()=>{if(activeCall)activeCall.disconnect()};
 $('mute').onclick=()=>{if(!activeCall)return;muted=!muted;activeCall.mute(muted);$('mute').textContent=muted?'Unmute':'Mute'};
 </script>
-<script src="/twilio/twilio.min.js"></script>
+
 </body></html>
