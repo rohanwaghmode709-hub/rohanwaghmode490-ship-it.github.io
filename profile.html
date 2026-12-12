@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#0b1020">
+<title>Profile Management — Nexora</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#121c32;--line:#ffffff20;--text:#f5f7ff;--muted:#a8b3ca;--a:#9aa8ff;--b:#56e0c1}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 85% 10%,#667aff28,transparent 30%),var(--bg);color:var(--text);font:16px 'DM Sans',sans-serif}.wrap{width:min(760px,calc(100% - 32px));margin:auto}.nav{height:76px;display:flex;align-items:center;justify-content:space-between}.brand{font:800 1.25rem Manrope;color:white;text-decoration:none;letter-spacing:-.05em}.brand span{color:var(--b)}.back{color:#cbd4e8;text-decoration:none}.panel{margin:48px auto 80px;padding:clamp(22px,5vw,42px);background:#121c32eF;border:1px solid var(--line);border-radius:25px;box-shadow:0 25px 80px #0004}.eyebrow{color:var(--b);font-size:.75rem;text-transform:uppercase;letter-spacing:.15em;font-weight:700}h1{font:800 clamp(2rem,5vw,3rem)/1.1 Manrope;letter-spacing:-.06em;margin:12px 0}p{color:var(--muted);line-height:1.6}.tabs{display:flex;gap:8px;margin:28px 0 20px}.tabs button,.btn{border:1px solid var(--line);border-radius:999px;padding:11px 18px;background:transparent;color:white;cursor:pointer;font:600 .95rem 'DM Sans'}.tabs button.active,.btn.primary{background:linear-gradient(110deg,var(--a),var(--b));color:#08111e;border:0}.field{display:grid;gap:7px;margin:15px 0}.field label{font-size:.88rem;color:#dce3f3}.field input{width:100%;padding:14px 15px;background:#0b1427;border:1px solid var(--line);border-radius:12px;color:white;font:inherit;outline:none}.field input:focus{border-color:var(--a)}.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:22px}.btn:disabled{opacity:.5;cursor:not-allowed}.status{margin-top:16px;padding:12px 14px;border-radius:12px;background:#ffffff0b;color:var(--muted);font-size:.9rem;white-space:pre-wrap}.hidden{display:none!important}.userline{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:14px;background:#ffffff09;border:1px solid var(--line);border-radius:14px}.small{font-size:.82rem;color:var(--muted)}footer{text-align:center;padding:20px;color:#8794ad;font-size:.82rem}
+</style>
+</head>
+<body>
+<header class="wrap nav"><a class="brand" href="index.html">NEXORA<span>.</span></a><a class="back" href="index.html">← Back to website</a></header>
+<main class="wrap"><section class="panel">
+<div class="eyebrow">Account & cloud profile</div><h1>Profile management</h1><p>Create an account or sign in to manage your profile. Your profile is designed to save in your own Firebase account.</p>
+<div id="setupWarning" class="status">Firebase setup is required: add your project's web app configuration in this page and publish the Firestore security rules described in FIREBASE_SETUP.md.</div>
+<div id="authArea">
+<div class="tabs"><button id="loginTab" class="active" type="button">Login</button><button id="signupTab" type="button">Create account</button></div>
+<form id="authForm">
+<div class="field"><label for="email">Email address</label><input id="email" type="email" autocomplete="email" required></div>
+<div class="field"><label for="password">Password (minimum 6 characters)</label><input id="password" type="password" minlength="6" autocomplete="current-password" required></div>
+<button class="btn primary" id="authSubmit" type="submit">Login</button>
+</form></div>
+<div id="profileArea" class="hidden">
+<div class="userline"><span id="signedInEmail"></span><button class="btn" id="logout" type="button">Log out</button></div>
+<form id="profileForm">
+<div class="field"><label for="displayName">Full name</label><input id="displayName" maxlength="80" autocomplete="name" placeholder="Your name"></div>
+<div class="field"><label for="phone">Phone number</label><input id="phone" type="tel" maxlength="25" autocomplete="tel" placeholder="Your contact number"></div>
+<div class="actions"><button class="btn primary" type="submit">Save profile to cloud</button></div>
+</form></div>
+<div id="status" class="status" role="status" aria-live="polite">Waiting for Firebase configuration.</div>
+<p class="small">Security note: never put a Firebase Admin SDK private key or service-account credentials in this website.</p>
+</section></main><footer>Nexora · Profile Management</footer>
+<script type="module">
+import { initializeApp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-app.js';
+import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, onAuthStateChanged, signOut } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, serverTimestamp } from 'https://www.gstatic.com/firebasejs/10.12.5/firebase-firestore.js';
+
+// Replace these placeholders with the Firebase web app config from Firebase Console.
+// This web config is not a password. Protect data with Authentication and Firestore Rules.
+const firebaseConfig = {
+  apiKey: "YOUR_FIREBASE_API_KEY",
+  authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
+  projectId: "YOUR_PROJECT_ID",
+  appId: "YOUR_FIREBASE_APP_ID"
+};
+const statusEl = document.getElementById('status');
+const say = message => statusEl.textContent = message;
+const configured = !Object.values(firebaseConfig).some(v => String(v).startsWith('YOUR_'));
+let app, auth, db, signup = false;
+if (!configured) {
+  say('Firebase is not connected yet. Create a Firebase project, register a Web App, then paste its config into firebaseConfig in profile.html. Follow FIREBASE_SETUP.md before using real accounts.');
+  document.getElementById('authSubmit').disabled = true;
+} else {
+  try {
+    app = initializeApp(firebaseConfig); auth = getAuth(app); db = getFirestore(app);
+    document.getElementById('setupWarning').classList.add('hidden');
+    onAuthStateChanged(auth, async user => {
+      document.getElementById('authArea').classList.toggle('hidden', !!user);
+      document.getElementById('profileArea').classList.toggle('hidden', !user);
+      if (!user) return;
+      document.getElementById('signedInEmail').textContent = user.email || 'Signed in';
+      try {
+        const snap = await getDoc(doc(db,'profiles',user.uid));
+        if (snap.exists()) {
+          document.getElementById('displayName').value = snap.data().displayName || '';
+          document.getElementById('phone').value = snap.data().phone || '';
+        }
+        say('Signed in. You can update your profile.');
+      } catch (e) { say('Could not load profile: ' + e.message); }
+    });
+  } catch (e) { say('Firebase initialization error: ' + e.message); }
+}
+document.getElementById('loginTab').addEventListener('click',()=>{signup=false;document.getElementById('loginTab').classList.add('active');document.getElementById('signupTab').classList.remove('active');document.getElementById('authSubmit').textContent='Login';});
+document.getElementById('signupTab').addEventListener('click',()=>{signup=true;document.getElementById('signupTab').classList.add('active');document.getElementById('loginTab').classList.remove('active');document.getElementById('authSubmit').textContent='Create account';});
+document.getElementById('authForm').addEventListener('submit',async e=>{e.preventDefault();if(!auth)return;const email=document.getElementById('email').value.trim(),password=document.getElementById('password').value;say('Please wait…');try{if(signup)await createUserWithEmailAndPassword(auth,email,password);else await signInWithEmailAndPassword(auth,email,password);say('Authentication successful.');}catch(err){say(err.message);}});
+document.getElementById('logout').addEventListener('click',async()=>{try{await signOut(auth);say('You are logged out.');}catch(e){say(e.message);}});
+document.getElementById('profileForm').addEventListener('submit',async e=>{e.preventDefault();const user=auth?.currentUser;if(!user)return;say('Saving profile…');try{await setDoc(doc(db,'profiles',user.uid),{displayName:document.getElementById('displayName').value.trim(),phone:document.getElementById('phone').value.trim(),email:user.email,updatedAt:serverTimestamp()},{merge:true});say('Profile saved successfully to Firebase Cloud Firestore.');}catch(err){say('Save failed: '+err.message);}});
+</script>
+</body></html>
